@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>からだログ</title>
+<meta name="description" content="体重・腹囲・飲酒・水分・プリン体を毎日記録するパーソナルログ">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="からだログ">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#f9f9f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<style>
+:root {
+  color-scheme: light dark;
+  --page:          #f9f9f7;
+  --surface:       #fcfcfb;
+  --ink:           #0b0b0b;
+  --ink-2:         #52514e;
+  --muted:         #898781;
+  --grid:          #e1e0d9;
+  --baseline:      #c3c2b7;
+  --border:        rgba(11,11,11,0.10);
+  --accent:        #2a78d6;   /* series-1 blue */
+  --s-weight:      #2a78d6;   /* slot1 blue   : 体重 */
+  --s-waist:       #1baf7a;   /* slot2 aqua   : 腹囲 */
+  --s-water:       #eda100;   /* slot3 yellow : 水分 */
+  --s-alcohol:     #008300;   /* slot4 green  : アルコール */
+  --good:          #006300;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page:        #0d0d0d;
+    --surface:     #1a1a19;
+    --ink:         #ffffff;
+    --ink-2:       #c3c2b7;
+    --muted:       #898781;
+    --grid:        #2c2c2a;
+    --baseline:    #383835;
+    --border:      rgba(255,255,255,0.10);
+    --accent:      #3987e5;
+    --s-weight:    #3987e5;
+    --s-waist:     #199e70;
+    --s-water:     #c98500;
+    --s-alcohol:   #008300;
+    --good:        #0ca30c;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", sans-serif;
+  background: var(--page);
+  color: var(--ink);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom));
+}
+header.appbar {
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  display: flex; align-items: baseline; gap: 8px;
+}
+header.appbar h1 { font-size: 20px; font-weight: 700; }
+header.appbar .sub { font-size: 12px; color: var(--muted); }
+main { max-width: 640px; margin: 0 auto; padding: 0 12px 24px; }
+
+/* ---- cards / form ---- */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.card h2 { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 10px; letter-spacing: .02em; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+label.f { font-size: 13px; color: var(--ink-2); }
+input[type="number"], input[type="date"], select {
+  font: inherit; color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+input[type="number"] { width: 110px; text-align: right; }
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.unit { color: var(--muted); font-size: 13px; }
+button {
+  font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--page); color: var(--ink); padding: 10px 14px; min-height: 44px;
+}
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; width: 100%; font-size: 17px; }
+button.chip { padding: 8px 12px; font-size: 14px; }
+button.danger { color: #d03b3b; }
+.seg { display: flex; background: var(--page); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; flex: 1; background: transparent; color: var(--ink-2); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 600; }
+.toggle2 { display: flex; gap: 8px; }
+.toggle2 button { flex: 1; }
+.toggle2 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+
+/* drinks */
+.drinkrow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.drinkrow select { flex: 1; min-width: 150px; }
+.stepper { display: flex; align-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--page); }
+.stepper button { border: 0; background: transparent; min-width: 40px; font-size: 18px; }
+.stepper .cnt { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }
+.drinkrow .g { font-size: 12px; color: var(--muted); min-width: 52px; text-align: right; font-variant-numeric: tabular-nums; }
+.drinkrow .rm { border: 0; background: transparent; color: var(--muted); font-size: 18px; min-width: 36px; }
+.customfields input { width: 80px; }
+.alc-total { margin-top: 8px; font-size: 14px; color: var(--ink-2); }
+.alc-total b { color: var(--ink); font-size: 18px; }
+
+/* recent list */
+.recent { font-size: 13px; }
+.recent table { width: 100%; border-collapse: collapse; }
+.recent th, .recent td { text-align: right; padding: 6px 4px; border-bottom: 1px solid var(--grid); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recent th { color: var(--muted); font-size: 11px; }
+.recent td:first-child, .recent th:first-child { text-align: left; }
+.recent tr[data-d] { cursor: pointer; }
+
+/* ---- dashboard ---- */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+.tile .k { font-size: 11px; color: var(--muted); }
+.tile .v { font-size: 20px; font-weight: 700; margin-top: 2px; }
+.tile .v small { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.tile .d { font-size: 11px; margin-top: 2px; color: var(--ink-2); }
+.tile .d.up { color: #d03b3b; } .tile .d.down { color: var(--good); }
+.chartcard { position: relative; }
+.chartcard h2 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.chartcard svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.empty { color: var(--muted); font-size: 13px; padding: 24px 0; text-align: center; }
+.tooltip {
+  position: absolute; pointer-events: none; z-index: 5; display: none;
+  background: var(--ink); color: var(--page);
+  font-size: 12px; line-height: 1.5; padding: 6px 9px; border-radius: 8px; white-space: nowrap;
+}
+details.tablewrap { margin-bottom: 12px; }
+details.tablewrap summary { font-size: 13px; color: var(--ink-2); padding: 10px 4px; cursor: pointer; }
+.datatable { width: 100%; border-collapse: collapse; font-size: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.datatable th, .datatable td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--grid); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.datatable th { color: var(--muted); font-weight: 500; }
+.datatable td:first-child, .datatable th:first-child { text-align: left; }
+.tablescroll { overflow-x: auto; }
+
+/* ---- tabs ---- */
+nav.tabbar {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+  display: flex; background: var(--surface); border-top: 1px solid var(--border);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+nav.tabbar button {
+  flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--muted);
+  font-size: 11px; padding: 8px 0 6px; min-height: 56px;
+}
+nav.tabbar button .ico { display: block; font-size: 22px; margin-bottom: 2px; }
+nav.tabbar button[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+.page { display: none; }
+.page.active { display: block; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  background: var(--ink); color: var(--page); padding: 10px 18px; border-radius: 999px;
+  font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 20;
+}
+.toast.show { opacity: 1; }
+.note { font-size: 12px; color: var(--muted); line-height: 1.7; }
+</style>
+</head>
+<body>
+
+<header class="appbar"><h1>からだログ</h1><span class="sub" id="todayLabel"></span></header>
+<main>
+
+<!-- ============ 記録 ============ -->
+<section id="page-entry" class="page active">
+  <div class="card">
+    <h2>記録する日</h2>
+    <div class="row">
+      <input type="date" id="inDate">
+      <button class="chip" id="btnToday">今日</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>体重・腹囲</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label class="f" style="width:56px">体重</label>
+      <input type="number" id="inWeight" step="0.1" min="20" max="200" inputmode="decimal" placeholder="--.-">
+      <span class="unit">kg</span>
+    </div>
+    <div class="row">
+      <label class="f" style="width:56px">腹囲</label>
+      <input type="number" id="inWaist" step="0.1" min="40" max="200" inputmode="decimal" placeholder="--.-">
+      <span class="unit">cm</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>水分摂取</h2>
+    <div class="row" style="margin-bottom:10px">
+      <input type="number" id="inWater" step="50" min="0" max="10000" inputmode="numeric" placeholder="0">
+      <span class="unit">ml</span>
+    </div>
+    <div class="row">
+      <button class="chip" data-water="200">＋コップ 200ml</button>
+      <button class="chip" data-water="500">＋ペット 500ml</button>
+      <button class="chip" data-water="-200">−200ml</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>飲酒</h2>
+    <div class="toggle2" role="group" aria-label="飲酒有無">
+      <button id="alcNo" aria-pressed="false">飲まなかった（休肝日）</button>
+      <button id="alcYes" aria-pressed="false">飲んだ</button>
+    </div>
+    <div id="drinksArea" style="display:none; margin-top:12px">
+      <div id="drinkRows"></div>
+      <button class="chip" id="btnAddDrink">＋ お酒を追加</button>
+      <p class="alc-total">純アルコール合計 <b id="alcTotal">0.0</b> g <span class="unit">（節度ある飲酒の目安: 20g/日）</span></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>プリン体</h2>
+    <div class="toggle2" role="group" aria-label="プリン体摂取">
+      <button id="purNo" aria-pressed="false">なし・少なめ</button>
+      <button id="purYes" aria-pressed="false">多めに摂った</button>
+    </div>
+  </div>
+
+  <button class="primary" id="btnSave">この日の記録を保存</button>
+
+  <div class="card recent" style="margin-top:12px">
+    <h2>最近の記録（タップで編集）</h2>
+    <div class="tablescroll"><table id="recentTable"></table></div>
+  </div>
+</section>
+
+<!-- ============ ダッシュボード ============ -->
+<section id="page-dash" class="page">
+  <div class="seg" role="group" aria-label="期間" style="margin-bottom:12px">
+    <button data-period="week" aria-pressed="true">週</button>
+    <button data-period="month" aria-pressed="false">月</button>
+    <button data-period="year" aria-pressed="false">年</button>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div id="charts"></div>
+  <details class="tablewrap">
+    <summary>記録一覧（表で見る）</summary>
+    <div class="tablescroll"><table class="datatable" id="dashTable"></table></div>
+  </details>
+</section>
+
+<!-- ============ 設定 ============ -->
+<section id="page-settings" class="page">
+  <div class="card">
+    <h2>データ管理</h2>
+    <p class="note" style="margin-bottom:12px">記録はこの端末のブラウザ内にのみ保存されます。サーバーには送信されません。機種変更や万一の消失に備え、定期的にエクスポートしてください。</p>
+    <div class="row">
+      <button id="btnExport">エクスポート（JSON）</button>
+      <button id="btnImport">インポート</button>
+      <input type="file" id="fileImport" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <div class="card">
+    <h2>危険な操作</h2>
+    <button class="danger" id="btnWipe">すべての記録を削除</button>
+  </div>
+  <div class="card">
+    <h2>純アルコール量の計算式</h2>
+    <p class="note">飲んだ量(ml) × アルコール度数(%) ÷ 100 × 0.8（アルコール比重）で算出しています。厚生労働省の「節度ある適度な飲酒」は純アルコールで1日平均20g程度です。</p>
+  </div>
+</section>
+
+</main>
+
+<nav class="tabbar">
+  <button data-page="entry" aria-pressed="true"><span class="ico">✏️</span>記録</button>
+  <button data-page="dash" aria-pressed="false"><span class="ico">📊</span>ダッシュボード</button>
+  <button data-page="settings" aria-pressed="false"><span class="ico">⚙️</span>設定</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ================= data ================= */
+const LS_KEY = "karadalog-v1";
+const DRINKS = [
+  { id: "beer350",   name: "ビール 350ml缶",        ml: 350, abv: 5 },
+  { id: "beer500",   name: "ビール 500ml缶",        ml: 500, abv: 5 },
+  { id: "beerMug",   name: "ビール 中ジョッキ",     ml: 435, abv: 5 },
+  { id: "sake",      name: "日本酒 1合(180ml)",     ml: 180, abv: 15 },
+  { id: "shochu",    name: "焼酎 ロック(90ml)",     ml: 90,  abv: 25 },
+  { id: "wine",      name: "ワイン グラス(125ml)",  ml: 125, abv: 12 },
+  { id: "highball",  name: "ハイボール 350ml缶",    ml: 350, abv: 7 },
+  { id: "chuhai5",   name: "チューハイ 350ml(5%)",  ml: 350, abv: 5 },
+  { id: "chuhai9",   name: "ストロング系 350ml(9%)",ml: 350, abv: 9 },
+  { id: "whisky",    name: "ウイスキー シングル(30ml)", ml: 30, abv: 43 },
+  { id: "custom",    name: "カスタム（量と度数を入力）", ml: 350, abv: 5 },
+];
+function loadDB() {
+  try { return JSON.parse(localStorage.getItem(LS_KEY)) || { entries: {} }; }
+  catch (e) { return { entries: {} }; }
+}
+function saveDB(db) { localStorage.setItem(LS_KEY, JSON.stringify(db)); }
+let db = loadDB();
+
+function drinkGrams(d) {
+  const ml = d.custom ? d.custom.ml : (DRINKS.find(x => x.id === d.id) || {}).ml || 0;
+  const abv = d.custom ? d.custom.abv : (DRINKS.find(x => x.id === d.id) || {}).abv || 0;
+  return ml * abv / 100 * 0.8 * (d.count || 0);
+}
+function entryAlcoholG(e) {
+  if (!e || e.alcohol == null) return null;
+  if (e.alcohol === false) return 0;
+  return (e.drinks || []).reduce((s, d) => s + drinkGrams(d), 0);
+}
+
+/* ================= date utils ================= */
+function fmtDate(d) {
+  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), dd = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${dd}`;
+}
+function todayStr() { return fmtDate(new Date()); }
+function addDays(str, n) { const d = new Date(str + "T00:00:00"); d.setDate(d.getDate() + n); return fmtDate(d); }
+const WD = ["日","月","火","水","木","金","土"];
+function shortLabel(str) { const d = new Date(str + "T00:00:00"); return `${d.getMonth()+1}/${d.getDate()}`; }
+function wdLabel(str) { const d = new Date(str + "T00:00:00"); return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`; }
+
+/* ================= entry form ================= */
+const $ = id => document.getElementById(id);
+let draft = { alcohol: null, purine: null, drinks: [] };
+
+function loadDraft(dateStr) {
+  const e = db.entries[dateStr] || {};
+  draft = {
+    alcohol: e.alcohol != null ? e.alcohol : null,
+    purine: e.purine != null ? e.purine : null,
+    drinks: JSON.parse(JSON.stringify(e.drinks || [])),
+  };
+  $("inWeight").value = e.weight != null ? e.weight : "";
+  $("inWaist").value = e.waist != null ? e.waist : "";
+  $("inWater").value = e.water != null ? e.water : "";
+  renderToggles(); renderDrinks();
+}
+function renderToggles() {
+  $("alcYes").setAttribute("aria-pressed", draft.alcohol === true);
+  $("alcNo").setAttribute("aria-pressed", draft.alcohol === false);
+  $("drinksArea").style.display = draft.alcohol === true ? "" : "none";
+  $("purYes").setAttribute("aria-pressed", draft.purine === true);
+  $("purNo").setAttribute("aria-pressed", draft.purine === false);
+}
+function renderDrinks() {
+  const host = $("drinkRows");
+  host.innerHTML = "";
+  draft.drinks.forEach((d, i) => {
+    const row = document.createElement("div");
+    row.className = "drinkrow";
+    const sel = document.createElement("select");
+    DRINKS.forEach(p => {
+      const o = document.createElement("option");
+      o.value = p.id; o.textContent = p.name;
+      if ((d.custom ? "custom" : d.id) === p.id) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.onchange = () => {
+      if (sel.value === "custom") { d.custom = { ml: 350, abv: 5 }; delete d.id; }
+      else { d.id = sel.value; delete d.custom; }
+      renderDrinks();
+    };
+    row.appendChild(sel);
+    if (d.custom) {
+      const wrap = document.createElement("span");
+      wrap.className = "row customfields";
+      wrap.innerHTML = `<input type="number" inputmode="numeric" min="10" max="2000" value="${d.custom.ml}" aria-label="量ml"><span class="unit">ml</span>
+        <input type="number" inputmode="decimal" min="0.5" max="96" step="0.5" value="${d.custom.abv}" aria-label="度数%"><span class="unit">%</span>`;
+      const [mlIn, , abvIn] = wrap.querySelectorAll("input, span");
+      wrap.querySelectorAll("input")[0].oninput = ev => { d.custom.ml = Number(ev.target.value) || 0; updateAlcTotal(); rowG(); };
+      wrap.querySelectorAll("input")[1].oninput = ev => { d.custom.abv = Number(ev.target.value) || 0; updateAlcTotal(); rowG(); };
+      row.appendChild(wrap);
+    }
+    const st = document.createElement("span");
+    st.className = "stepper";
+    st.innerHTML = `<button aria-label="減らす">−</button><span class="cnt">${d.count}</span><button aria-label="増やす">＋</button>`;
+    const [dec, , inc] = st.children;
+    dec.onclick = () => { d.count = Math.max(1, d.count - 1); renderDrinks(); };
+    inc.onclick = () => { d.count++; renderDrinks(); };
+    row.appendChild(st);
+    const g = document.createElement("span");
+    g.className = "g";
+    function rowG() { g.textContent = drinkGrams(d).toFixed(1) + "g"; }
+    rowG();
+    row.appendChild(g);
+    const rm = document.createElement("button");
+    rm.className = "rm"; rm.textContent = "✕"; rm.setAttribute("aria-label", "削除");
+    rm.onclick = () => { draft.drinks.splice(i, 1); renderDrinks(); };
+    row.appendChild(rm);
+    host.appendChild(row);
+  });
+  updateAlcTotal();
+}
+function updateAlcTotal() {
+  $("alcTotal").textContent = draft.drinks.reduce((s, d) => s + drinkGrams(d), 0).toFixed(1);
+}
+
+$("alcYes").onclick = () => { draft.alcohol = true; if (!draft.drinks.length) draft.drinks.push({ id: "beer350", count: 1 }); renderToggles(); renderDrinks(); };
+$("alcNo").onclick = () => { draft.alcohol = false; renderToggles(); };
+$("purYes").onclick = () => { draft.purine = true; renderToggles(); };
+$("purNo").onclick = () => { draft.purine = false; renderToggles(); };
+$("btnAddDrink").onclick = () => { draft.drinks.push({ id: "beer350", count: 1 }); renderDrinks(); };
+document.querySelectorAll("[data-water]").forEach(b => {
+  b.onclick = () => {
+    const cur = Number($("inWater").value) || 0;
+    $("inWater").value = Math.max(0, cur + Number(b.dataset.water));
+  };
+});
+$("btnToday").onclick = () => { $("inDate").value = todayStr(); loadDraft(todayStr()); };
+$("inDate").onchange = () => loadDraft($("inDate").value);
+
+$("btnSave").onclick = () => {
+  const dateStr = $("inDate").value;
+  if (!dateStr) { showToast("日付を選んでください"); return; }
+  const e = {};
+  const w = $("inWeight").value, wa = $("inWaist").value, wt = $("inWater").value;
+  if (w !== "") e.weight = Number(w);
+  if (wa !== "") e.waist = Number(wa);
+  if (wt !== "") e.water = Number(wt);
+  if (draft.alcohol != null) e.alcohol = draft.alcohol;
+  if (draft.alcohol === true) e.drinks = draft.drinks.filter(d => d.count > 0);
+  if (draft.purine != null) e.purine = draft.purine;
+  if (Object.keys(e).length === 0) { delete db.entries[dateStr]; }
+  else db.entries[dateStr] = e;
+  saveDB(db);
+  renderRecent();
+  showToast("保存しました ✓");
+};
+
+function renderRecent() {
+  const t = $("recentTable");
+  const dates = Object.keys(db.entries).sort().reverse().slice(0, 7);
+  if (!dates.length) { t.innerHTML = `<tr><td class="empty">まだ記録がありません</td></tr>`; return; }
+  let html = `<tr><th>日付</th><th>体重</th><th>腹囲</th><th>水分</th><th>酒</th><th>プリン体</th></tr>`;
+  dates.forEach(d => {
+    const e = db.entries[d];
+    const g = entryAlcoholG(e);
+    html += `<tr data-d="${d}"><td>${wdLabel(d)}</td><td>${e.weight != null ? e.weight.toFixed(1) : "–"}</td><td>${e.waist != null ? e.waist.toFixed(1) : "–"}</td><td>${e.water != null ? e.water + "ml" : "–"}</td><td>${g == null ? "–" : g === 0 ? "休肝" : g.toFixed(0) + "g"}</td><td>${e.purine == null ? "–" : e.purine ? "多" : "少"}</td></tr>`;
+  });
+  t.innerHTML = html;
+  t.querySelectorAll("tr[data-d]").forEach(tr => {
+    tr.onclick = () => { $("inDate").value = tr.dataset.d; loadDraft(tr.dataset.d); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  });
+}
+
+/* ================= dashboard ================= */
+let period = "week";
+document.querySelectorAll("[data-period]").forEach(b => {
+  b.onclick = () => {
+    period = b.dataset.period;
+    document.querySelectorAll("[data-period]").forEach(x => x.setAttribute("aria-pressed", x === b));
+    renderDash();
+  };
+});
+
+function periodDays() {
+  const n = period === "week" ? 7 : 30;
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) out.push(addDays(todayStr(), -i));
+  return out;
+}
+function periodMonths() {
+  const out = [];
+  const now = new Date();
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+  return out;
+}
+function avg(arr) { return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null; }
+
+/* build per-point series for current period.
+   returns [{label, tipLabel, weight, waist, water, alcohol}] (nulls where no data) */
+function buildSeries() {
+  if (period !== "year") {
+    return periodDays().map(d => {
+      const e = db.entries[d] || null;
+      return {
+        label: shortLabel(d), tipLabel: wdLabel(d),
+        weight: e && e.weight != null ? e.weight : null,
+        waist: e && e.waist != null ? e.waist : null,
+        water: e && e.water != null ? e.water : null,
+        alcohol: entryAlcoholG(e),
+      };
+    });
+  }
+  return periodMonths().map(m => {
+    const es = Object.keys(db.entries).filter(d => d.startsWith(m)).map(d => db.entries[d]);
+    const alcs = es.map(entryAlcoholG).filter(v => v != null);
+    return {
+      label: Number(m.slice(5)) + "月", tipLabel: m.replace("-", "年") + "月（平均）",
+      weight: avg(es.filter(e => e.weight != null).map(e => e.weight)),
+      waist: avg(es.filter(e => e.waist != null).map(e => e.waist)),
+      water: avg(es.filter(e => e.water != null).map(e => e.water)),
+      alcohol: avg(alcs),
+    };
+  });
+}
+
+function renderDash() {
+  const S = buildSeries();
+  renderTiles(S);
+  const host = $("charts");
+  host.innerHTML = "";
+  const css = getComputedStyle(document.documentElement);
+  const yearNote = period === "year" ? "（月平均）" : "";
+  host.appendChild(chartCard("体重" + yearNote, "kg", css.getPropertyValue("--s-weight").trim(),
+    S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.weight })), { type: "line", decimals: 1 }));
+  host.appendChild(chartCard("腹囲" + yearNote, "cm", css.getPropertyValue("--s-waist").trim(),
+    S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.waist })), { type: "line", decimals: 1 }));
+  host.appendChild(chartCard("水分摂取" + yearNote, "ml", css.getPropertyValue("--s-water").trim(),
+    S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.water })), { type: "bar", decimals: 0, directLabels: period === "week" }));
+  host.appendChild(chartCard("純アルコール" + (period === "year" ? "（日平均/月）" : ""), "g", css.getPropertyValue("--s-alcohol").trim(),
+    S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.alcohol })), { type: "bar", decimals: 1, guideline: 20, guidelineLabel: "20g目安" }));
+  renderDashTable(S);
+}
+
+function renderTiles(S) {
+  const weights = S.map(p => p.weight).filter(v => v != null);
+  const waists = S.map(p => p.waist).filter(v => v != null);
+  const waters = S.map(p => p.water).filter(v => v != null);
+  const alcs = S.map(p => p.alcohol).filter(v => v != null);
+  let dryDays = "–", purDays = "–";
+  if (period !== "year") {
+    const ds = periodDays().map(d => db.entries[d]).filter(Boolean);
+    dryDays = ds.filter(e => e.alcohol === false).length + "日";
+    purDays = ds.filter(e => e.purine === true).length + "日";
+  } else {
+    const months = periodMonths();
+    const es = Object.keys(db.entries).filter(d => months.includes(d.slice(0, 7))).map(d => db.entries[d]);
+    dryDays = es.filter(e => e.alcohol === false).length + "日";
+    purDays = es.filter(e => e.purine === true).length + "日";
+  }
+  const dw = weights.length >= 2 ? weights[weights.length - 1] - weights[0] : null;
+  const dwa = waists.length >= 2 ? waists[waists.length - 1] - waists[0] : null;
+  function deltaHtml(d, unit) {
+    if (d == null) return "";
+    const cls = d > 0 ? "up" : d < 0 ? "down" : "";
+    const sign = d > 0 ? "+" : "";
+    return `<div class="d ${cls}">${sign}${d.toFixed(1)}${unit} 期間内</div>`;
+  }
+  $("tiles").innerHTML = `
+    <div class="tile"><div class="k">体重（最新）</div><div class="v">${weights.length ? weights[weights.length-1].toFixed(1) : "–"}<small> kg</small></div>${deltaHtml(dw, "kg")}</div>
+    <div class="tile"><div class="k">腹囲（最新）</div><div class="v">${waists.length ? waists[waists.length-1].toFixed(1) : "–"}<small> cm</small></div>${deltaHtml(dwa, "cm")}</div>
+    <div class="tile"><div class="k">水分（平均/日）</div><div class="v">${waters.length ? Math.round(avg(waters)) : "–"}<small> ml</small></div></div>
+    <div class="tile"><div class="k">純アルコール（平均/日）</div><div class="v">${alcs.length ? avg(alcs).toFixed(1) : "–"}<small> g</small></div></div>
+    <div class="tile"><div class="k">休肝日</div><div class="v">${dryDays}</div></div>
+    <div class="tile"><div class="k">プリン体 多め</div><div class="v">${purDays}</div></div>`;
+}
+
+/* ---- svg chart builder (single series, line or bar) ---- */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs) { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); return n; }
+function chartCard(title, unit, color, data, opt) {
+  const card = document.createElement("div");
+  card.className = "card chartcard";
+  card.innerHTML = `<h2><span class="dot" style="background:${color}"></span>${title}（${unit}）</h2>`;
+  const vals = data.map(d => d.v).filter(v => v != null);
+  if (!vals.length) {
+    card.insertAdjacentHTML("beforeend", `<div class="empty">この期間のデータがありません</div>`);
+    return card;
+  }
+  const W = 700, H = 240, padL = 46, padR = 10, padT = 14, padB = 28;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  if (opt.guideline != null) hi = Math.max(hi, opt.guideline);
+  if (opt.type === "bar") lo = 0;
+  if (hi === lo) { hi += 1; lo = opt.type === "bar" ? 0 : lo - 1; }
+  const span = hi - lo, pad = opt.type === "bar" ? span * 0.08 : span * 0.15;
+  const yMax = hi + pad, yMin = opt.type === "bar" ? 0 : lo - pad;
+  const y = v => padT + ih - (v - yMin) / (yMax - yMin) * ih;
+  const x = i => padL + (data.length === 1 ? iw / 2 : i * iw / (data.length - 1));
+  const bx = i => padL + i * iw / data.length;
+  const bw = Math.max(2, iw / data.length - 2); // 2px surface gap between bars
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": title });
+  const css = getComputedStyle(document.documentElement);
+  const gridC = css.getPropertyValue("--grid").trim(), mutedC = css.getPropertyValue("--muted").trim(),
+        baseC = css.getPropertyValue("--baseline").trim(), inkC = css.getPropertyValue("--ink-2").trim();
+
+  // y grid (4 lines) — recessive
+  for (let i = 0; i <= 3; i++) {
+    const v = yMin + (yMax - yMin) * i / 3;
+    const yy = y(v);
+    svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: yy, y2: yy, stroke: gridC, "stroke-width": 1 }));
+    const t = el("text", { x: padL - 6, y: yy + 4, "text-anchor": "end", "font-size": 11, fill: mutedC });
+    t.textContent = (yMax - yMin) < 8 ? v.toFixed(1) : Math.round(v);
+    svg.appendChild(t);
+  }
+  // baseline
+  svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: padT + ih, y2: padT + ih, stroke: baseC, "stroke-width": 1 }));
+
+  // x labels (thinned)
+  const step = Math.ceil(data.length / (period === "month" ? 6 : 12));
+  data.forEach((d, i) => {
+    if (i % step !== 0 && i !== data.length - 1) return;
+    const t = el("text", { x: opt.type === "bar" ? bx(i) + bw / 2 : x(i), y: H - 8, "text-anchor": "middle", "font-size": 11, fill: mutedC });
+    t.textContent = d.label;
+    svg.appendChild(t);
+  });
+
+  // guideline
+  if (opt.guideline != null) {
+    const gy = y(opt.guideline);
+    svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: gy, y2: gy, stroke: mutedC, "stroke-width": 1, "stroke-dasharray": "4 4" }));
+    const t = el("text", { x: W - padR, y: gy - 5, "text-anchor": "end", "font-size": 11, fill: mutedC });
+    t.textContent = opt.guidelineLabel;
+    svg.appendChild(t);
+  }
+
+  const tooltip = document.createElement("div");
+  tooltip.className = "tooltip";
+  function showTip(i, cx) {
+    const d = data[i];
+    if (d.v == null) { tooltip.style.display = "none"; return; }
+    tooltip.innerHTML = `${d.tip}<br><b>${d.v.toFixed(opt.decimals)} ${unit}</b>`;
+    tooltip.style.display = "block";
+    const rect = svg.getBoundingClientRect();
+    const px = cx / W * rect.width;
+    tooltip.style.left = Math.min(Math.max(4, px - 40), rect.width - 110) + "px";
+    tooltip.style.top = "34px";
+  }
+  function hideTip() { tooltip.style.display = "none"; }
+
+  if (opt.type === "line") {
+    // connect consecutive non-null points; break on gaps
+    let path = "", prevNull = true;
+    data.forEach((d, i) => {
+      if (d.v == null) { prevNull = true; return; }
+      path += (prevNull ? "M" : "L") + x(i).toFixed(1) + " " + y(d.v).toFixed(1);
+      prevNull = false;
+    });
+    svg.appendChild(el("path", { d: path, fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+    let lastIdx = -1;
+    data.forEach((d, i) => { if (d.v != null) lastIdx = i; });
+    data.forEach((d, i) => {
+      if (d.v == null) return;
+      svg.appendChild(el("circle", { cx: x(i), cy: y(d.v), r: 4, fill: color }));
+      if (i === lastIdx) { // direct label on latest point only
+        const t = el("text", { x: Math.min(x(i), W - padR - 4), y: y(d.v) - 10, "text-anchor": x(i) > W - 70 ? "end" : "middle", "font-size": 12, "font-weight": 600, fill: inkC });
+        t.textContent = d.v.toFixed(opt.decimals);
+        svg.appendChild(t);
+      }
+      // wide invisible hit target
+      const hit = el("rect", { x: x(i) - iw / data.length / 2, y: padT, width: iw / data.length, height: ih, fill: "transparent" });
+      hit.addEventListener("pointerenter", () => showTip(i, x(i)));
+      hit.addEventListener("pointerdown", () => showTip(i, x(i)));
+      hit.addEventListener("pointerleave", hideTip);
+      svg.appendChild(hit);
+    });
+  } else {
+    data.forEach((d, i) => {
+      if (d.v == null) return;
+      const bh = Math.max(0, padT + ih - y(d.v));
+      const r = Math.min(4, bw / 2);
+      // rounded top (data end), square base anchored to baseline
+      const bxi = bx(i), byi = y(d.v);
+      const p = `M${bxi} ${padT + ih} V${byi + r} Q${bxi} ${byi} ${bxi + r} ${byi} H${bxi + bw - r} Q${bxi + bw} ${byi} ${bxi + bw} ${byi + r} V${padT + ih} Z`;
+      const bar = el("path", { d: bh < 1 ? "" : p, fill: color });
+      svg.appendChild(bar);
+      if (opt.directLabels) {
+        const t = el("text", { x: bxi + bw / 2, y: byi - 6, "text-anchor": "middle", "font-size": 11, fill: inkC });
+        t.textContent = Math.round(d.v);
+        svg.appendChild(t);
+      }
+      const hit = el("rect", { x: bxi, y: padT, width: bw + 2, height: ih, fill: "transparent" });
+      hit.addEventListener("pointerenter", () => showTip(i, bxi + bw / 2));
+      hit.addEventListener("pointerdown", () => showTip(i, bxi + bw / 2));
+      hit.addEventListener("pointerleave", hideTip);
+      svg.appendChild(hit);
+    });
+  }
+  card.appendChild(svg);
+  card.appendChild(tooltip);
+  card.addEventListener("pointerleave", hideTip);
+  return card;
+}
+
+function renderDashTable(S) {
+  const t = $("dashTable");
+  let html = `<tr><th>${period === "year" ? "月" : "日付"}</th><th>体重(kg)</th><th>腹囲(cm)</th><th>水分(ml)</th><th>酒(g)</th></tr>`;
+  S.forEach(p => {
+    html += `<tr><td>${p.tipLabel}</td><td>${p.weight != null ? p.weight.toFixed(1) : "–"}</td><td>${p.waist != null ? p.waist.toFixed(1) : "–"}</td><td>${p.water != null ? Math.round(p.water) : "–"}</td><td>${p.alcohol != null ? p.alcohol.toFixed(1) : "–"}</td></tr>`;
+  });
+  t.innerHTML = html;
+}
+
+/* ================= settings ================= */
+$("btnExport").onclick = () => {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `karadalog-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+$("btnImport").onclick = () => $("fileImport").click();
+$("fileImport").onchange = async ev => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data.entries) throw new Error("bad format");
+    const n = Object.keys(data.entries).length;
+    if (!confirm(`${n}日分の記録を取り込みます。同じ日付は上書きされます。よろしいですか？`)) return;
+    Object.assign(db.entries, data.entries);
+    saveDB(db);
+    renderRecent();
+    showToast("インポートしました ✓");
+  } catch (e) { showToast("読み込めないファイルです"); }
+  ev.target.value = "";
+};
+$("btnWipe").onclick = () => {
+  if (!confirm("すべての記録を削除します。この操作は取り消せません。よろしいですか？")) return;
+  db = { entries: {} };
+  saveDB(db);
+  renderRecent();
+  showToast("削除しました");
+};
+
+/* ================= tabs / misc ================= */
+document.querySelectorAll("nav.tabbar button").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("nav.tabbar button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    $("page-" + b.dataset.page).classList.add("active");
+    if (b.dataset.page === "dash") renderDash();
+    window.scrollTo(0, 0);
+  };
+});
+let toastTimer;
+function showToast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+/* init */
+(function init() {
+  const t = todayStr();
+  $("inDate").value = t;
+  $("inDate").max = t;
+  const d = new Date();
+  $("todayLabel").textContent = `${d.getMonth() + 1}月${d.getDate()}日(${WD[d.getDay()]})`;
+  loadDraft(t);
+  renderRecent();
+})();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js"));
+}
+</script>
+</body>
+</html>
