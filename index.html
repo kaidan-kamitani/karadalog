@@ -33,6 +33,7 @@
   --s-ex2:         #e34948;   /* slot6 red    : 筋トレ */
   --s-ex3:         #e87ba4;   /* slot7 magenta: スイミング */
   --s-ex4:         #eb6834;   /* slot8 orange : サイクリング */
+  --s-ex5:         #1baf7a;   /* slot2 aqua   : ヨガ */
   --good:          #006300;
 }
 @media (prefers-color-scheme: dark) {
@@ -54,6 +55,7 @@
     --s-ex2:       #e66767;
     --s-ex3:       #d55181;
     --s-ex4:       #d95926;
+    --s-ex5:       #199e70;
     --good:        #0ca30c;
   }
 }
@@ -332,6 +334,7 @@ const EXERCISES = [
   { id: "strength", name: "筋トレ（2セット）",  short: "筋", cssVar: "--s-ex2" },
   { id: "swim",     name: "スイミング（400m）", short: "泳", cssVar: "--s-ex3" },
   { id: "cycle",    name: "サイクリング（10km）", short: "輪", cssVar: "--s-ex4" },
+  { id: "yoga",     name: "ヨガ（1時間）",       short: "ヨ", cssVar: "--s-ex5" },
 ];
 function exColor(x) { return getComputedStyle(document.documentElement).getPropertyValue(x.cssVar).trim(); }
 function loadDB() {
