@@ -29,6 +29,10 @@
   --s-waist:       #1baf7a;   /* slot2 aqua   : 腹囲 */
   --s-water:       #eda100;   /* slot3 yellow : 水分 */
   --s-alcohol:     #008300;   /* slot4 green  : アルコール */
+  --s-ex1:         #4a3aa7;   /* slot5 violet : 階段 */
+  --s-ex2:         #e34948;   /* slot6 red    : 筋トレ */
+  --s-ex3:         #e87ba4;   /* slot7 magenta: スイミング */
+  --s-ex4:         #eb6834;   /* slot8 orange : サイクリング */
   --good:          #006300;
 }
 @media (prefers-color-scheme: dark) {
@@ -46,6 +50,10 @@
     --s-waist:     #199e70;
     --s-water:     #c98500;
     --s-alcohol:   #008300;
+    --s-ex1:       #9085e9;
+    --s-ex2:       #e66767;
+    --s-ex3:       #d55181;
+    --s-ex4:       #d95926;
     --good:        #0ca30c;
   }
 }
@@ -114,6 +122,14 @@ button.danger { color: #d03b3b; }
 .customfields input { width: 80px; }
 .alc-total { margin-top: 8px; font-size: 14px; color: var(--ink-2); }
 .alc-total b { color: var(--ink); font-size: 18px; }
+
+/* exercise */
+.exrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.exrow .nm { font-size: 14px; }
+.exrow .nm .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: -4px 0 8px; }
+.legend span { font-size: 11px; color: var(--ink-2); }
+.legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 4px; }
 
 /* recent list */
 .recent { font-size: 13px; }
@@ -235,6 +251,11 @@ nav.tabbar button[aria-pressed="true"] { color: var(--accent); font-weight: 600;
     </div>
   </div>
 
+  <div class="card">
+    <h2>運動</h2>
+    <div id="exRows"></div>
+  </div>
+
   <button class="primary" id="btnSave">この日の記録を保存</button>
 
   <div class="card recent" style="margin-top:12px">
@@ -306,6 +327,13 @@ const DRINKS = [
   { id: "whisky",    name: "ウイスキー シングル(30ml)", ml: 30, abv: 43 },
   { id: "custom",    name: "カスタム（量と度数を入力）", ml: 350, abv: 5 },
 ];
+const EXERCISES = [
+  { id: "stairs",   name: "階段（7F往復）",     short: "階", cssVar: "--s-ex1" },
+  { id: "strength", name: "筋トレ（2セット）",  short: "筋", cssVar: "--s-ex2" },
+  { id: "swim",     name: "スイミング（400m）", short: "泳", cssVar: "--s-ex3" },
+  { id: "cycle",    name: "サイクリング（10km）", short: "輪", cssVar: "--s-ex4" },
+];
+function exColor(x) { return getComputedStyle(document.documentElement).getPropertyValue(x.cssVar).trim(); }
 function loadDB() {
   try { return JSON.parse(localStorage.getItem(LS_KEY)) || { entries: {} }; }
   catch (e) { return { entries: {} }; }
@@ -337,7 +365,7 @@ function wdLabel(str) { const d = new Date(str + "T00:00:00"); return `${d.getMo
 
 /* ================= entry form ================= */
 const $ = id => document.getElementById(id);
-let draft = { alcohol: null, purine: null, drinks: [] };
+let draft = { alcohol: null, purine: null, drinks: [], exercise: {} };
 
 function loadDraft(dateStr) {
   const e = db.entries[dateStr] || {};
@@ -345,11 +373,34 @@ function loadDraft(dateStr) {
     alcohol: e.alcohol != null ? e.alcohol : null,
     purine: e.purine != null ? e.purine : null,
     drinks: JSON.parse(JSON.stringify(e.drinks || [])),
+    exercise: Object.assign({}, e.exercise || {}),
   };
   $("inWeight").value = e.weight != null ? e.weight : "";
   $("inWaist").value = e.waist != null ? e.waist : "";
   $("inWater").value = e.water != null ? e.water : "";
-  renderToggles(); renderDrinks();
+  renderToggles(); renderDrinks(); renderExercise();
+}
+
+function renderExercise() {
+  const host = $("exRows");
+  host.innerHTML = "";
+  EXERCISES.forEach(x => {
+    const row = document.createElement("div");
+    row.className = "exrow";
+    const nm = document.createElement("span");
+    nm.className = "nm";
+    nm.innerHTML = `<span class="dot" style="background:${exColor(x)}"></span>${x.name}`;
+    row.appendChild(nm);
+    const st = document.createElement("span");
+    st.className = "stepper";
+    const cnt = draft.exercise[x.id] || 0;
+    st.innerHTML = `<button aria-label="${x.name}を減らす">−</button><span class="cnt">${cnt}回</span><button aria-label="${x.name}を増やす">＋</button>`;
+    const [dec, span, inc] = st.children;
+    dec.onclick = () => { draft.exercise[x.id] = Math.max(0, (draft.exercise[x.id] || 0) - 1); span.textContent = draft.exercise[x.id] + "回"; };
+    inc.onclick = () => { draft.exercise[x.id] = (draft.exercise[x.id] || 0) + 1; span.textContent = draft.exercise[x.id] + "回"; };
+    row.appendChild(st);
+    host.appendChild(row);
+  });
 }
 function renderToggles() {
   $("alcYes").setAttribute("aria-pressed", draft.alcohol === true);
@@ -436,6 +487,9 @@ $("btnSave").onclick = () => {
   if (draft.alcohol != null) e.alcohol = draft.alcohol;
   if (draft.alcohol === true) e.drinks = draft.drinks.filter(d => d.count > 0);
   if (draft.purine != null) e.purine = draft.purine;
+  const ex = {};
+  EXERCISES.forEach(x => { if ((draft.exercise[x.id] || 0) > 0) ex[x.id] = draft.exercise[x.id]; });
+  if (Object.keys(ex).length) e.exercise = ex;
   if (Object.keys(e).length === 0) { delete db.entries[dateStr]; }
   else db.entries[dateStr] = e;
   saveDB(db);
@@ -447,11 +501,12 @@ function renderRecent() {
   const t = $("recentTable");
   const dates = Object.keys(db.entries).sort().reverse().slice(0, 7);
   if (!dates.length) { t.innerHTML = `<tr><td class="empty">まだ記録がありません</td></tr>`; return; }
-  let html = `<tr><th>日付</th><th>体重</th><th>腹囲</th><th>水分</th><th>酒</th><th>プリン体</th></tr>`;
+  let html = `<tr><th>日付</th><th>体重</th><th>腹囲</th><th>水分</th><th>酒</th><th>プリン体</th><th>運動</th></tr>`;
   dates.forEach(d => {
     const e = db.entries[d];
     const g = entryAlcoholG(e);
-    html += `<tr data-d="${d}"><td>${wdLabel(d)}</td><td>${e.weight != null ? e.weight.toFixed(1) : "–"}</td><td>${e.waist != null ? e.waist.toFixed(1) : "–"}</td><td>${e.water != null ? e.water + "ml" : "–"}</td><td>${g == null ? "–" : g === 0 ? "休肝" : g.toFixed(0) + "g"}</td><td>${e.purine == null ? "–" : e.purine ? "多" : "少"}</td></tr>`;
+    const exs = EXERCISES.filter(x => e.exercise && e.exercise[x.id]).map(x => x.short + e.exercise[x.id]).join("·") || "–";
+    html += `<tr data-d="${d}"><td>${wdLabel(d)}</td><td>${e.weight != null ? e.weight.toFixed(1) : "–"}</td><td>${e.waist != null ? e.waist.toFixed(1) : "–"}</td><td>${e.water != null ? e.water + "ml" : "–"}</td><td>${g == null ? "–" : g === 0 ? "休肝" : g.toFixed(0) + "g"}</td><td>${e.purine == null ? "–" : e.purine ? "多" : "少"}</td><td>${exs}</td></tr>`;
   });
   t.innerHTML = html;
   t.querySelectorAll("tr[data-d]").forEach(tr => {
@@ -498,18 +553,22 @@ function buildSeries() {
         waist: e && e.waist != null ? e.waist : null,
         water: e && e.water != null ? e.water : null,
         alcohol: entryAlcoholG(e),
+        exercise: e ? (e.exercise || {}) : null,
       };
     });
   }
   return periodMonths().map(m => {
     const es = Object.keys(db.entries).filter(d => d.startsWith(m)).map(d => db.entries[d]);
     const alcs = es.map(entryAlcoholG).filter(v => v != null);
+    const ex = {};
+    EXERCISES.forEach(x => { ex[x.id] = es.reduce((s, e) => s + ((e.exercise || {})[x.id] || 0), 0); });
     return {
       label: Number(m.slice(5)) + "月", tipLabel: m.replace("-", "年") + "月（平均）",
       weight: avg(es.filter(e => e.weight != null).map(e => e.weight)),
       waist: avg(es.filter(e => e.waist != null).map(e => e.waist)),
       water: avg(es.filter(e => e.water != null).map(e => e.water)),
       alcohol: avg(alcs),
+      exercise: es.length ? ex : null,
     };
   });
 }
@@ -529,6 +588,8 @@ function renderDash() {
     S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.water })), { type: "bar", decimals: 0, directLabels: period === "week" }));
   host.appendChild(chartCard("純アルコール" + (period === "year" ? "（日平均/月）" : ""), "g", css.getPropertyValue("--s-alcohol").trim(),
     S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.alcohol })), { type: "bar", decimals: 1, guideline: 20, guidelineLabel: "20g目安" }));
+  host.appendChild(stackedBarCard("運動" + (period === "year" ? "（月合計）" : ""), "回",
+    S.map(p => ({ label: p.label, tip: p.tipLabel.replace("（平均）", "（合計）"), vals: p.exercise })), { directLabels: period === "week" }));
   renderDashTable(S);
 }
 
@@ -548,6 +609,10 @@ function renderTiles(S) {
     dryDays = es.filter(e => e.alcohol === false).length + "日";
     purDays = es.filter(e => e.purine === true).length + "日";
   }
+  const exTotals = {};
+  EXERCISES.forEach(x => { exTotals[x.id] = S.reduce((s, p) => s + ((p.exercise || {})[x.id] || 0), 0); });
+  const exSum = Object.values(exTotals).reduce((a, b) => a + b, 0);
+  const exDetail = EXERCISES.filter(x => exTotals[x.id] > 0).map(x => x.short + exTotals[x.id]).join("·");
   const dw = weights.length >= 2 ? weights[weights.length - 1] - weights[0] : null;
   const dwa = waists.length >= 2 ? waists[waists.length - 1] - waists[0] : null;
   function deltaHtml(d, unit) {
@@ -562,7 +627,8 @@ function renderTiles(S) {
     <div class="tile"><div class="k">水分（平均/日）</div><div class="v">${waters.length ? Math.round(avg(waters)) : "–"}<small> ml</small></div></div>
     <div class="tile"><div class="k">純アルコール（平均/日）</div><div class="v">${alcs.length ? avg(alcs).toFixed(1) : "–"}<small> g</small></div></div>
     <div class="tile"><div class="k">休肝日</div><div class="v">${dryDays}</div></div>
-    <div class="tile"><div class="k">プリン体 多め</div><div class="v">${purDays}</div></div>`;
+    <div class="tile"><div class="k">プリン体 多め</div><div class="v">${purDays}</div></div>
+    <div class="tile"><div class="k">運動 合計</div><div class="v">${exSum}<small> 回</small></div>${exDetail ? `<div class="d">${exDetail}</div>` : ""}</div>`;
 }
 
 /* ---- svg chart builder (single series, line or bar) ---- */
@@ -693,11 +759,101 @@ function chartCard(title, unit, color, data, opt) {
   return card;
 }
 
+/* stacked bar chart: exercise types stacked per day/month, legend + tooltip breakdown */
+function stackedBarCard(title, unit, data, opt) {
+  const card = document.createElement("div");
+  card.className = "card chartcard";
+  card.innerHTML = `<h2>${title}（${unit}）</h2>
+    <div class="legend">${EXERCISES.map(x => `<span><span class="dot" style="background:${exColor(x)}"></span>${x.name}</span>`).join("")}</div>`;
+  const totals = data.map(d => d.vals ? EXERCISES.reduce((s, x) => s + (d.vals[x.id] || 0), 0) : null);
+  const nonNull = totals.filter(v => v != null);
+  if (!nonNull.length || Math.max(...nonNull) === 0) {
+    card.insertAdjacentHTML("beforeend", `<div class="empty">この期間のデータがありません</div>`);
+    return card;
+  }
+  const W = 700, H = 240, padL = 46, padR = 10, padT = 14, padB = 28;
+  const iw = W - padL - padR, ih = H - padT - padB;
+  const yMax = Math.max(3, Math.ceil(Math.max(...nonNull) / 3) * 3);
+  const y = v => padT + ih - v / yMax * ih;
+  const bx = i => padL + i * iw / data.length;
+  const bw = Math.max(2, iw / data.length - 2);
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": title });
+  const css = getComputedStyle(document.documentElement);
+  const gridC = css.getPropertyValue("--grid").trim(), mutedC = css.getPropertyValue("--muted").trim(),
+        baseC = css.getPropertyValue("--baseline").trim(), inkC = css.getPropertyValue("--ink-2").trim();
+  for (let i = 0; i <= 3; i++) {
+    const v = yMax * i / 3, yy = y(v);
+    svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: yy, y2: yy, stroke: gridC, "stroke-width": 1 }));
+    const t = el("text", { x: padL - 6, y: yy + 4, "text-anchor": "end", "font-size": 11, fill: mutedC });
+    t.textContent = v;
+    svg.appendChild(t);
+  }
+  svg.appendChild(el("line", { x1: padL, x2: W - padR, y1: padT + ih, y2: padT + ih, stroke: baseC, "stroke-width": 1 }));
+  const step = Math.ceil(data.length / (period === "month" ? 6 : 12));
+  data.forEach((d, i) => {
+    if (i % step !== 0 && i !== data.length - 1) return;
+    const t = el("text", { x: bx(i) + bw / 2, y: H - 8, "text-anchor": "middle", "font-size": 11, fill: mutedC });
+    t.textContent = d.label;
+    svg.appendChild(t);
+  });
+
+  const tooltip = document.createElement("div");
+  tooltip.className = "tooltip";
+  function showTip(i) {
+    const d = data[i];
+    if (d.vals == null || totals[i] === 0) { tooltip.style.display = "none"; return; }
+    const lines = EXERCISES.filter(x => d.vals[x.id]).map(x => `${x.name} ${d.vals[x.id]}回`).join("<br>");
+    tooltip.innerHTML = `${d.tip}<br>${lines}<br><b>合計 ${totals[i]} 回</b>`;
+    tooltip.style.display = "block";
+    const rect = svg.getBoundingClientRect();
+    const px = (bx(i) + bw / 2) / W * rect.width;
+    tooltip.style.left = Math.min(Math.max(4, px - 60), rect.width - 150) + "px";
+    tooltip.style.top = "34px";
+  }
+  function hideTip() { tooltip.style.display = "none"; }
+
+  data.forEach((d, i) => {
+    if (d.vals == null) return;
+    let cum = 0;
+    const parts = EXERCISES.filter(x => (d.vals[x.id] || 0) > 0);
+    parts.forEach((x, pi) => {
+      const v = d.vals[x.id];
+      const y0 = y(cum), y1 = y(cum + v);
+      const isTop = pi === parts.length - 1;
+      const gapTop = isTop ? 0 : 2; // 2px surface gap between stacked segments
+      const bxi = bx(i);
+      if (isTop) {
+        const r = Math.min(4, bw / 2, (y0 - y1) / 2);
+        svg.appendChild(el("path", { d: `M${bxi} ${y0} V${y1 + r} Q${bxi} ${y1} ${bxi + r} ${y1} H${bxi + bw - r} Q${bxi + bw} ${y1} ${bxi + bw} ${y1 + r} V${y0} Z`, fill: exColor(x) }));
+      } else {
+        svg.appendChild(el("rect", { x: bxi, y: y1 + gapTop, width: bw, height: Math.max(0, y0 - y1 - gapTop), fill: exColor(x) }));
+      }
+      cum += v;
+    });
+    if (opt.directLabels && totals[i] > 0) {
+      const t = el("text", { x: bx(i) + bw / 2, y: y(totals[i]) - 6, "text-anchor": "middle", "font-size": 11, fill: inkC });
+      t.textContent = totals[i];
+      svg.appendChild(t);
+    }
+    const hit = el("rect", { x: bx(i), y: padT, width: bw + 2, height: ih, fill: "transparent" });
+    hit.addEventListener("pointerenter", () => showTip(i));
+    hit.addEventListener("pointerdown", () => showTip(i));
+    hit.addEventListener("pointerleave", hideTip);
+    svg.appendChild(hit);
+  });
+  card.appendChild(svg);
+  card.appendChild(tooltip);
+  card.addEventListener("pointerleave", hideTip);
+  return card;
+}
+
 function renderDashTable(S) {
   const t = $("dashTable");
-  let html = `<tr><th>${period === "year" ? "月" : "日付"}</th><th>体重(kg)</th><th>腹囲(cm)</th><th>水分(ml)</th><th>酒(g)</th></tr>`;
+  let html = `<tr><th>${period === "year" ? "月" : "日付"}</th><th>体重(kg)</th><th>腹囲(cm)</th><th>水分(ml)</th><th>酒(g)</th><th>運動</th></tr>`;
   S.forEach(p => {
-    html += `<tr><td>${p.tipLabel}</td><td>${p.weight != null ? p.weight.toFixed(1) : "–"}</td><td>${p.waist != null ? p.waist.toFixed(1) : "–"}</td><td>${p.water != null ? Math.round(p.water) : "–"}</td><td>${p.alcohol != null ? p.alcohol.toFixed(1) : "–"}</td></tr>`;
+    const exs = p.exercise ? (EXERCISES.filter(x => p.exercise[x.id]).map(x => x.short + p.exercise[x.id]).join("·") || "–") : "–";
+    html += `<tr><td>${p.tipLabel}</td><td>${p.weight != null ? p.weight.toFixed(1) : "–"}</td><td>${p.waist != null ? p.waist.toFixed(1) : "–"}</td><td>${p.water != null ? Math.round(p.water) : "–"}</td><td>${p.alcohol != null ? p.alcohol.toFixed(1) : "–"}</td><td>${exs}</td></tr>`;
   });
   t.innerHTML = html;
 }
