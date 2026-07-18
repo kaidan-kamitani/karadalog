@@ -34,6 +34,7 @@
   --s-ex3:         #e87ba4;   /* slot7 magenta: スイミング */
   --s-ex4:         #eb6834;   /* slot8 orange : サイクリング */
   --s-ex5:         #1baf7a;   /* slot2 aqua   : ヨガ */
+  --s-ex6:         #2a78d6;   /* slot1 blue   : 歩数 */
   --good:          #006300;
 }
 @media (prefers-color-scheme: dark) {
@@ -56,6 +57,7 @@
     --s-ex3:       #d55181;
     --s-ex4:       #d95926;
     --s-ex5:       #199e70;
+    --s-ex6:       #3987e5;
     --good:        #0ca30c;
   }
 }
@@ -335,7 +337,10 @@ const EXERCISES = [
   { id: "swim",     name: "スイミング（400m）", short: "泳", cssVar: "--s-ex3" },
   { id: "cycle",    name: "サイクリング（10km）", short: "輪", cssVar: "--s-ex4" },
   { id: "yoga",     name: "ヨガ（1時間）",       short: "ヨ", cssVar: "--s-ex5" },
+  { id: "steps",    name: "歩数（千歩）",        short: "歩", cssVar: "--s-ex6" },
 ];
+/* 歩数は単位が「千歩」で回数系と桁が違うため、積み上げグラフ・合計タイルからは除外して専用グラフに出す */
+const STACK_EX = EXERCISES.filter(x => x.id !== "steps");
 function exColor(x) { return getComputedStyle(document.documentElement).getPropertyValue(x.cssVar).trim(); }
 function loadDB() {
   try { return JSON.parse(localStorage.getItem(LS_KEY)) || { entries: {} }; }
@@ -591,6 +596,9 @@ function renderDash() {
     S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.water })), { type: "bar", decimals: 0, directLabels: period === "week" }));
   host.appendChild(chartCard("純アルコール" + (period === "year" ? "（日平均/月）" : ""), "g", css.getPropertyValue("--s-alcohol").trim(),
     S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.alcohol })), { type: "bar", decimals: 1, guideline: 20, guidelineLabel: "20g目安" }));
+  host.appendChild(chartCard("歩数" + (period === "year" ? "（月合計）" : ""), "千歩", css.getPropertyValue("--s-ex6").trim(),
+    S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.exercise && p.exercise.steps ? p.exercise.steps : null })),
+    Object.assign({ type: "bar", decimals: 0, directLabels: period === "week" }, period !== "year" ? { guideline: 8, guidelineLabel: "8千歩目安" } : {})));
   host.appendChild(stackedBarCard("運動" + (period === "year" ? "（月合計）" : ""), "回",
     S.map(p => ({ label: p.label, tip: p.tipLabel.replace("（平均）", "（合計）"), vals: p.exercise })), { directLabels: period === "week" }));
   renderDashTable(S);
@@ -613,9 +621,14 @@ function renderTiles(S) {
     purDays = es.filter(e => e.purine === true).length + "日";
   }
   const exTotals = {};
-  EXERCISES.forEach(x => { exTotals[x.id] = S.reduce((s, p) => s + ((p.exercise || {})[x.id] || 0), 0); });
+  STACK_EX.forEach(x => { exTotals[x.id] = S.reduce((s, p) => s + ((p.exercise || {})[x.id] || 0), 0); });
   const exSum = Object.values(exTotals).reduce((a, b) => a + b, 0);
-  const exDetail = EXERCISES.filter(x => exTotals[x.id] > 0).map(x => x.short + exTotals[x.id]).join("·");
+  const exDetail = STACK_EX.filter(x => exTotals[x.id] > 0).map(x => x.short + exTotals[x.id]).join("·");
+  const stepDayKeys = period === "year"
+    ? Object.keys(db.entries).filter(d => periodMonths().includes(d.slice(0, 7)))
+    : periodDays();
+  const stepDays = stepDayKeys.map(d => db.entries[d]).filter(e => e && e.exercise && e.exercise.steps);
+  const stepsAvg = stepDays.length ? (stepDays.reduce((s, e) => s + e.exercise.steps, 0) / stepDays.length).toFixed(1) : null;
   const dw = weights.length >= 2 ? weights[weights.length - 1] - weights[0] : null;
   const dwa = waists.length >= 2 ? waists[waists.length - 1] - waists[0] : null;
   function deltaHtml(d, unit) {
@@ -631,7 +644,8 @@ function renderTiles(S) {
     <div class="tile"><div class="k">純アルコール（平均/日）</div><div class="v">${alcs.length ? avg(alcs).toFixed(1) : "–"}<small> g</small></div></div>
     <div class="tile"><div class="k">休肝日</div><div class="v">${dryDays}</div></div>
     <div class="tile"><div class="k">プリン体 多め</div><div class="v">${purDays}</div></div>
-    <div class="tile"><div class="k">運動 合計</div><div class="v">${exSum}<small> 回</small></div>${exDetail ? `<div class="d">${exDetail}</div>` : ""}</div>`;
+    <div class="tile"><div class="k">運動 合計</div><div class="v">${exSum}<small> 回</small></div>${exDetail ? `<div class="d">${exDetail}</div>` : ""}</div>
+    <div class="tile"><div class="k">歩数（平均/日）</div><div class="v">${stepsAvg != null ? stepsAvg : "–"}<small> 千歩</small></div></div>`;
 }
 
 /* ---- svg chart builder (single series, line or bar) ---- */
@@ -767,8 +781,8 @@ function stackedBarCard(title, unit, data, opt) {
   const card = document.createElement("div");
   card.className = "card chartcard";
   card.innerHTML = `<h2>${title}（${unit}）</h2>
-    <div class="legend">${EXERCISES.map(x => `<span><span class="dot" style="background:${exColor(x)}"></span>${x.name}</span>`).join("")}</div>`;
-  const totals = data.map(d => d.vals ? EXERCISES.reduce((s, x) => s + (d.vals[x.id] || 0), 0) : null);
+    <div class="legend">${STACK_EX.map(x => `<span><span class="dot" style="background:${exColor(x)}"></span>${x.name}</span>`).join("")}</div>`;
+  const totals = data.map(d => d.vals ? STACK_EX.reduce((s, x) => s + (d.vals[x.id] || 0), 0) : null);
   const nonNull = totals.filter(v => v != null);
   if (!nonNull.length || Math.max(...nonNull) === 0) {
     card.insertAdjacentHTML("beforeend", `<div class="empty">この期間のデータがありません</div>`);
@@ -806,7 +820,7 @@ function stackedBarCard(title, unit, data, opt) {
   function showTip(i) {
     const d = data[i];
     if (d.vals == null || totals[i] === 0) { tooltip.style.display = "none"; return; }
-    const lines = EXERCISES.filter(x => d.vals[x.id]).map(x => `${x.name} ${d.vals[x.id]}回`).join("<br>");
+    const lines = STACK_EX.filter(x => d.vals[x.id]).map(x => `${x.name} ${d.vals[x.id]}回`).join("<br>");
     tooltip.innerHTML = `${d.tip}<br>${lines}<br><b>合計 ${totals[i]} 回</b>`;
     tooltip.style.display = "block";
     const rect = svg.getBoundingClientRect();
@@ -819,7 +833,7 @@ function stackedBarCard(title, unit, data, opt) {
   data.forEach((d, i) => {
     if (d.vals == null) return;
     let cum = 0;
-    const parts = EXERCISES.filter(x => (d.vals[x.id] || 0) > 0);
+    const parts = STACK_EX.filter(x => (d.vals[x.id] || 0) > 0);
     parts.forEach((x, pi) => {
       const v = d.vals[x.id];
       const y0 = y(cum), y1 = y(cum + v);
