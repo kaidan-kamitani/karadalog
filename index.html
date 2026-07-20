@@ -339,8 +339,9 @@ const EXERCISES = [
   { id: "yoga",     name: "ヨガ（1時間）",       short: "ヨ", cssVar: "--s-ex5" },
   { id: "steps",    name: "歩数（千歩）",        short: "歩", cssVar: "--s-ex6" },
 ];
-/* 歩数は単位が「千歩」で回数系と桁が違うため、積み上げグラフ・合計タイルからは除外して専用グラフに出す */
-const STACK_EX = EXERCISES.filter(x => x.id !== "steps");
+/* 積み上げグラフは全種目を合算（歩数は1=1千歩）。「運動 合計」タイルのみ回数系5種目 */
+const STACK_EX = EXERCISES;
+const COUNT_EX = EXERCISES.filter(x => x.id !== "steps");
 function exColor(x) { return getComputedStyle(document.documentElement).getPropertyValue(x.cssVar).trim(); }
 function loadDB() {
   try { return JSON.parse(localStorage.getItem(LS_KEY)) || { entries: {} }; }
@@ -596,10 +597,7 @@ function renderDash() {
     S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.water })), { type: "bar", decimals: 0, directLabels: period === "week" }));
   host.appendChild(chartCard("純アルコール" + (period === "year" ? "（日平均/月）" : ""), "g", css.getPropertyValue("--s-alcohol").trim(),
     S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.alcohol })), { type: "bar", decimals: 1, guideline: 20, guidelineLabel: "20g目安" }));
-  host.appendChild(chartCard("歩数" + (period === "year" ? "（月合計）" : ""), "千歩", css.getPropertyValue("--s-ex6").trim(),
-    S.map(p => ({ label: p.label, tip: p.tipLabel, v: p.exercise && p.exercise.steps ? p.exercise.steps : null })),
-    Object.assign({ type: "bar", decimals: 0, directLabels: period === "week" }, period !== "year" ? { guideline: 8, guidelineLabel: "8千歩目安" } : {})));
-  host.appendChild(stackedBarCard("運動" + (period === "year" ? "（月合計）" : ""), "回",
+  host.appendChild(stackedBarCard("運動" + (period === "year" ? "（月合計）" : ""), "回・千歩",
     S.map(p => ({ label: p.label, tip: p.tipLabel.replace("（平均）", "（合計）"), vals: p.exercise })), { directLabels: period === "week" }));
   renderDashTable(S);
 }
@@ -621,9 +619,9 @@ function renderTiles(S) {
     purDays = es.filter(e => e.purine === true).length + "日";
   }
   const exTotals = {};
-  STACK_EX.forEach(x => { exTotals[x.id] = S.reduce((s, p) => s + ((p.exercise || {})[x.id] || 0), 0); });
+  COUNT_EX.forEach(x => { exTotals[x.id] = S.reduce((s, p) => s + ((p.exercise || {})[x.id] || 0), 0); });
   const exSum = Object.values(exTotals).reduce((a, b) => a + b, 0);
-  const exDetail = STACK_EX.filter(x => exTotals[x.id] > 0).map(x => x.short + exTotals[x.id]).join("·");
+  const exDetail = COUNT_EX.filter(x => exTotals[x.id] > 0).map(x => x.short + exTotals[x.id]).join("·");
   const stepDayKeys = period === "year"
     ? Object.keys(db.entries).filter(d => periodMonths().includes(d.slice(0, 7)))
     : periodDays();
@@ -820,8 +818,8 @@ function stackedBarCard(title, unit, data, opt) {
   function showTip(i) {
     const d = data[i];
     if (d.vals == null || totals[i] === 0) { tooltip.style.display = "none"; return; }
-    const lines = STACK_EX.filter(x => d.vals[x.id]).map(x => `${x.name} ${d.vals[x.id]}回`).join("<br>");
-    tooltip.innerHTML = `${d.tip}<br>${lines}<br><b>合計 ${totals[i]} 回</b>`;
+    const lines = STACK_EX.filter(x => d.vals[x.id]).map(x => `${x.name} × ${d.vals[x.id]}`).join("<br>");
+    tooltip.innerHTML = `${d.tip}<br>${lines}<br><b>合計 ${totals[i]}</b>`;
     tooltip.style.display = "block";
     const rect = svg.getBoundingClientRect();
     const px = (bx(i) + bw / 2) / W * rect.width;

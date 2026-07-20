@@ -1,4 +1,4 @@
-const CACHE = "karadalog-v4";
+const CACHE = "karadalog-v5";
 const ASSETS = [
   "./",
   "./index.html",
